@@ -1,0 +1,880 @@
+
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ashraf Agriculture Management</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f1f5f2;font-family:Arial,sans-serif;color:#183126}
+    header{background:#176b45;color:white;padding:18px;text-align:center;font-size:22px;font-weight:bold}
+    nav,.subnav{display:flex;gap:7px;flex-wrap:wrap;padding:10px;background:white}
+    button{border:0;border-radius:8px;padding:11px 15px;background:#176b45;color:white;font-size:15px;cursor:pointer}
+    button.secondary{background:#64756b}
+    button.danger{background:#b33b3b}
+    nav button{flex:1;min-width:100px}
+    main{padding:12px;max-width:1100px;margin:auto}
+    .panel{display:none;background:white;border-radius:12px;padding:15px;margin-bottom:15px;box-shadow:0 2px 8px #0001}
+    .panel.active{display:block}
+    h2{margin-top:5px;color:#176b45}
+    h3{color:#176b45}
+    label{display:block;font-weight:bold;margin:10px 0 5px}
+    input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5ce;border-radius:7px;font-size:16px;background:white}
+    input[readonly]{background:#edf3ef}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+    .totalbox{background:#e7f4eb;border-radius:8px;padding:12px;margin:10px 0;font-weight:bold}
+    .tablewrap{overflow-x:auto;margin:10px 0}
+    table{border-collapse:collapse;width:100%;min-width:550px}
+    th,td{border:1px solid #d7e0da;padding:8px;text-align:center}
+    th{background:#e7f4eb}
+    .rowbtn{padding:7px 10px;margin:2px;white-space:nowrap}
+    .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+    .card{background:#e7f4eb;padding:15px;border-radius:10px}
+    .card strong{display:block;font-size:19px;margin-top:8px}
+    .message{padding:10px;margin:10px 0;border-radius:8px;background:#e7f4eb;display:none}
+    .info{background:#f1f6f2;padding:10px;border-radius:8px;margin:10px 0}
+    @media(max-width:600px){header{font-size:19px}.panel{padding:11px}}
+    .report-block{margin:16px 0;padding:12px;border:1px solid #d7e0da;border-radius:8px;break-inside:avoid}
+    .report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+    .report-metric{background:#f1f6f2;padding:10px;border-radius:7px}
+    .report-metric b{display:block;margin-top:5px}
+    .report-table{min-width:700px}
+    @media print{
+      @page{size:auto;margin:12mm}
+      body{background:#fff;color:#000;font-size:10pt}
+      body *{visibility:hidden}
+      #cropReport,#cropReport *{visibility:visible}
+      #cropReport{display:block!important;position:absolute;left:0;top:0;width:100%;margin:0;padding:0;box-shadow:none}
+      #cropReport h2{color:#000;text-align:center}
+      .no-print{display:none!important}
+      .report-block{break-inside:avoid;border:1px solid #888}
+      table{min-width:0!important;width:100%;font-size:8pt}
+      th,td{padding:4px;border:1px solid #888}
+      th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    }
+  </style>
+</head>
+<body>
+<header>Ashraf Agriculture Management</header>
+
+<nav>
+  <button onclick="showPanel('dashboard')">Dashboard</button>
+  <button onclick="showPanel('hariAdd')">Hari Add</button>
+  <button onclick="showPanel('expenses')">Expenses</button>
+  <button onclick="showPanel('records')">Records</button>
+  <button onclick="showPanel('cropReport')">Hari Crop-wise Detail</button>
+</nav>
+
+<main>
+  <div id="message" class="message"></div>
+
+  <section id="dashboard" class="panel active">
+    <h2>Financial Dashboard</h2>
+    <div class="cards">
+      <div class="card">Total Income<strong id="dIncome">0</strong></div>
+      <div class="card">Total Hari-Zamindar Expense<strong id="dZExpense">0</strong></div>
+      <div class="card">Profit<strong id="dProfit">0</strong></div>
+      <div class="card">Zamindar Profit<strong id="dZProfit">0</strong></div>
+      <div class="card">Hari Share<strong id="dHariShare">0</strong></div>
+      <div class="card">Total Hari Expense<strong id="dHariExpense">0</strong></div>
+      <div class="card">Net Hari Profit<strong id="dNetHari">0</strong></div>
+    </div>
+    <br><button onclick="refreshAll()">Refresh Dashboard</button>
+  </section>
+
+  <section id="hariAdd" class="panel">
+    <h2>Hari Add</h2>
+    <div class="grid">
+      <div><label>ہاری کا نام</label><input id="haHari"></div>
+      <div><label>زمین کا نام</label><input id="haLand"></div>
+      <div><label>ایکڑ</label><input id="haAcres" type="number" step="any"></div>
+      <div><label>فصل</label><input id="haCrop"></div>
+    </div>
+    <br><button id="saveHariBtn" onclick="saveAssignment()">Save Hari</button>
+  </section>
+
+  <section id="expenses" class="panel">
+    <h2>Expenses</h2>
+    <div class="subnav">
+      <button onclick="showExpenseTab('incomeTab')">ٹوٹل آمدن</button>
+      <button onclick="showExpenseTab('hariTab')">ہاری خرچ</button>
+      <button onclick="showExpenseTab('zamTab')">ہاری زمیندار خرچ</button>
+    </div>
+
+    <!-- INCOME -->
+    <div id="incomeTab" class="panel active">
+      <h3>آمدن کا اندراج</h3>
+      <div class="grid">
+        <div><label>تاریخ</label><input id="inDate" type="date"></div>
+        <div><label>ہاری کا نام</label><select id="inHari" onchange="loadLandOptions('in')"></select></div>
+        <div><label>زمین منتخب کریں</label><select id="inLand" onchange="showSelectedLand('in')"></select></div>
+        <div><label>ایکڑ</label><input id="inAcres" readonly></div>
+        <div><label>فصل</label><input id="inCrop" readonly></div>
+        <div><label>آمدن کی تفصیل</label><input id="inDesc"></div>
+        <div><label>آمدن رقم</label><input id="inAmount" type="number" min="0"></div>
+      </div>
+      <div class="info">ہاری منتخب کرنے کے بعد اس کی زمین، ایکڑ اور فصل خود ظاہر ہوں گے۔</div>
+      <br><button id="saveIncomeBtn" onclick="saveIncomeForm()">آمدن محفوظ کریں</button>
+    </div>
+
+    <!-- HARI EXPENSE -->
+    <div id="hariTab" class="panel">
+      <h3>ہاری خرچ</h3>
+      <div class="grid">
+        <div><label>تاریخ</label><input id="heDate" type="date"></div>
+        <div><label>ہاری کا نام</label><select id="heHari" onchange="loadLandOptions('he')"></select></div>
+        <div><label>زمین منتخب کریں</label><select id="heLand" onchange="showSelectedLand('he')"></select></div>
+        <div><label>ایکڑ</label><input id="heAcres" readonly></div>
+        <div><label>فصل</label><input id="heCrop" readonly></div>
+      </div>
+
+      <h3>Cultivation تفصیل اور رقم</h3>
+      <p>ہر قطار میں کام، کلاک اور فی کلاک ریٹ درج کریں۔ Total خودکار ہوگا۔ کسی بھی خانے میں Enter دبانے سے نئی قطار کھلے گی۔</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>نمبر</th><th>Item / تفصیل</th><th>Clock</th><th>Rate per Clock</th><th>Total</th><th>حذف</th></tr></thead>
+          <tbody id="cultivationRows"></tbody>
+        </table>
+      </div>
+      <button class="secondary" onclick="addCultivationRow()">+ نئی قطار</button>
+
+      <div class="totalbox">Cultivation Grand Total: <span id="cultGrand">0</span></div>
+      <div class="grid">
+        <div>
+          <label>Cultivation Discount</label>
+          <input id="cultDiscount" type="number" min="0" value="0" oninput="calculateHariExpense()">
+        </div>
+        <div class="totalbox">Cultivation Net Total: <span id="cultNet">0</span></div>
+      </div>
+
+      <h3>دیگر ہاری خرچ</h3>
+      <div class="grid">
+        <div><label>Seed / بیج</label><input id="seed" type="number" min="0" value="0" oninput="calculateHariExpense()"></div>
+        <div><label>Medicine / دوائی</label><input id="medicine" type="number" min="0" value="0" oninput="calculateHariExpense()"></div>
+        <div><label>Picking / چونڈائی</label><input id="picking" type="number" min="0" value="0" oninput="calculateHariExpense()"></div>
+        <div><label>Cash / نقد</label><input id="cash" type="number" min="0" value="0" oninput="calculateHariExpense()"></div>
+      </div>
+      <div class="totalbox">Total Hari Expense: <span id="hariExpenseTotal">0</span></div>
+      <button id="saveHariExpenseBtn" onclick="saveHariExpense()">ہاری خرچ محفوظ کریں</button>
+    </div>
+
+    <!-- ZAMINDAR EXPENSE -->
+    <div id="zamTab" class="panel">
+      <h3>ہاری زمیندار خرچ</h3>
+      <div class="grid">
+        <div><label>تاریخ</label><input id="zeDate" type="date"></div>
+        <div><label>ہاری کا نام</label><select id="zeHari" onchange="loadLandOptions('ze')"></select></div>
+        <div><label>زمین منتخب کریں</label><select id="zeLand" onchange="showSelectedLand('ze')"></select></div>
+        <div><label>ایکڑ</label><input id="zeAcres" readonly></div>
+        <div><label>فصل</label><input id="zeCrop" readonly></div>
+      </div>
+      <h3>کھاد کی تفصیل</h3>
+      <p>Amount = Quantity × Rate۔ Amount اور Kiraya جمع کرکے اس پر 20% شامل ہوگا۔</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>کھاد</th><th>Quantity</th><th>Rate</th><th>Amount</th><th>Kiraya / کرایہ</th><th>Total (+20%)</th><th>حذف</th></tr></thead>
+        <tbody id="fertilizerRows"></tbody>
+      </table></div>
+      <button type="button" class="secondary" onclick="addFertilizerRow()">+ نئی کھاد</button>
+      <div class="totalbox">Fertilizer Total (20% شامل): <span id="fertilizerGrand">0</span></div>
+      <div class="grid">
+        <div><label>اسپرے</label><input id="spray" type="number" min="0" value="0" oninput="calculateZam()"></div>
+        <div><label>کٹائی</label><input id="harvest" type="number" min="0" value="0" oninput="calculateZam()"></div>
+      </div>
+      <div class="totalbox">Total Zamindar Expense: <span id="zamTotal">0</span></div>
+      <button id="saveZamExpenseBtn" onclick="saveZamExpense()">خرچ محفوظ کریں</button>
+    </div>
+  </section>
+
+  <section id="records" class="panel">
+    <h2>Records</h2>
+    <h3>Hari Assignments</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>ہاری</th><th>زمین</th><th>ایکڑ</th><th>فصل</th><th>Actions</th></tr></thead>
+      <tbody id="assignRecords"></tbody>
+    </table></div>
+
+    <h3>Income Records</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>تاریخ</th><th>ہاری</th><th>زمین</th><th>ایکڑ</th><th>فصل</th><th>تفصیل</th><th>رقم</th></tr></thead>
+      <tbody id="incomeRecords"></tbody>
+    </table></div>
+
+    <h3>Hari Expenses</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>تاریخ</th><th>ہاری</th><th>زمین</th><th>ایکڑ</th><th>فصل</th><th>Cultivation تفصیل</th><th>Grand Total</th><th>Discount</th><th>Cultivation Net</th><th>Seed</th><th>Medicine</th><th>Picking</th><th>Cash</th><th>Total</th></tr></thead>
+      <tbody id="hariRecords"></tbody>
+    </table></div>
+
+    <h3>Hari Zamindar Expenses</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>تاریخ</th><th>ہاری</th><th>زمین</th><th>ایکڑ</th><th>فصل</th><th>کھاد</th><th>اسپرے</th><th>کٹائی</th><th>Total</th></tr></thead>
+      <tbody id="zamRecords"></tbody>
+    </table></div>
+    <button onclick="loadHistory()">Records Refresh</button>
+  </section>
+
+  <!-- HARI CROP DETAIL: READ ONLY -->
+  <section id="cropReport" class="panel">
+    <h2>Hari Crop-wise Detail - ہاری کی فصل کا مکمل حساب</h2>
+    <div class="grid no-print">
+      <div><label>ہاری منتخب کریں</label><select id="reportHari" onchange="loadReportCrops()"><option value="">ہاری منتخب کریں</option></select></div>
+      <div><label>فصل منتخب کریں</label><select id="reportCrop" onchange="loadHariCropDetail()" disabled><option value="">پہلے ہاری منتخب کریں</option></select></div>
+    </div>
+    <div id="hariCropReportBody" class="info">مکمل تفصیل دیکھنے کے لیے پہلے ہاری اور پھر فصل منتخب کریں۔</div>
+    <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button onclick="loadHariCropDetail()">Refresh Detail</button>
+      <button onclick="printHariCropDetail()">Print / PDF</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const val = id => $(id).value;
+  const num = id => Number(val(id)) || 0;
+  const money = n => (Number(n) || 0).toLocaleString("en-PK",{maximumFractionDigits:2});
+
+  let allAssignments = [];
+
+  function showMessage(message) {
+    $("message").textContent = message;
+    $("message").style.display = "block";
+    window.scrollTo(0,0);
+    setTimeout(() => $("message").style.display = "none",4000);
+  }
+
+  function showPanel(id) {
+    document.querySelectorAll("main > .panel").forEach(p=>p.classList.remove("active"));
+    $(id).classList.add("active");
+    if(id==="dashboard") loadSummary();
+    if(id==="records") loadHistory();
+    if(id==="cropReport") loadHariCropSelectors();
+  }
+
+  function showExpenseTab(id) {
+    document.querySelectorAll("#expenses > .panel").forEach(p=>p.classList.remove("active"));
+    $(id).classList.add("active");
+  }
+
+  // Load hari names and their land/crop assignments
+  function loadInitial() {
+    google.script.run.withSuccessHandler(data=>{
+      allAssignments = data.assignments || [];
+      fillHariOptions(data.haris || []);
+    }).withFailureHandler(err=>showMessage(err.message)).getInitialData();
+  }
+
+  function fillHariOptions(haris) {
+    ["inHari","heHari","zeHari","reportHari"].forEach(id=>{
+      const select=$(id);
+      const old=select.value;
+      select.innerHTML='<option value="">ہاری منتخب کریں</option>';
+      haris.forEach(h=>{
+        const name=h["Hari Name"];
+        if(name){
+          const op=document.createElement("option");
+          op.value=name;
+          op.textContent=name;
+          select.appendChild(op);
+        }
+      });
+      select.value=old;
+    });
+  }
+
+  // When hari changes, show all his assignments
+  function loadLandOptions(prefix) {
+    const hariId=prefix+"Hari";
+    const landId=prefix+"Land";
+    const acresId=prefix+"Acres";
+    const cropId=prefix+"Crop";
+    const hari=val(hariId);
+    const landSelect=$(landId);
+
+    landSelect.innerHTML='<option value="">زمین منتخب کریں</option>';
+    $(acresId).value="";
+    $(cropId).value="";
+
+    allAssignments.forEach((a,index)=>{
+      if(String(a["Hari Name"]).trim()===hari){
+        const op=document.createElement("option");
+        op.value=String(index);
+        op.textContent=
+          (a["Land Name"]||"زمین")+
+          " — "+(a["Crop Name"]||"فصل نہیں")+
+          " ("+(a["Acres"]||0)+" ایکڑ)";
+        landSelect.appendChild(op);
+      }
+    });
+  }
+
+  // When land is selected, auto-fill acres and crop
+  function showSelectedLand(prefix) {
+    const index=$(prefix+"Land").value;
+    const a=allAssignments[Number(index)];
+    if(!a){
+      $(prefix+"Acres").value="";
+      $(prefix+"Crop").value="";
+      return;
+    }
+    $(prefix+"Acres").value=a["Acres"]||0;
+    $(prefix+"Crop").value=a["Crop Name"]||"";
+  }
+
+  function selectedAssignment(prefix) {
+    const index=$(prefix+"Land").value;
+    const a=allAssignments[Number(index)];
+    if(index==="" || !a) return null;
+    return a;
+  }
+
+  // تمام Save بٹن: ایک وقت میں ایک ہی درخواست، تاکہ ڈبل انٹری نہ ہو۔
+  const saveLocks = Object.create(null);
+  function runSaveOnce(buttonId, defaultLabel, serverMethod, data, afterSuccess) {
+    if (saveLocks[buttonId]) {
+      showMessage("محفوظ ہو رہا ہے، براہِ کرم انتظار کریں۔");
+      return;
+    }
+    const button = $(buttonId);
+    saveLocks[buttonId] = true;
+    button.disabled = true;
+    button.textContent = "محفوظ ہو رہا ہے...";
+    const runner = google.script.run
+      .withSuccessHandler(msg => {
+        saveLocks[buttonId] = false;
+        button.disabled = false;
+        button.textContent = "محفوظ ہوگیا ✓";
+        showMessage(msg || "ریکارڈ کامیابی سے محفوظ ہوگیا۔");
+        if (afterSuccess) afterSuccess();
+        window.setTimeout(() => { button.textContent = defaultLabel; }, 2200);
+      })
+      .withFailureHandler(err => {
+        saveLocks[buttonId] = false;
+        button.disabled = false;
+        button.textContent = defaultLabel;
+        showMessage("محفوظ نہیں ہوا: " + (err && err.message ? err.message : err));
+      });
+    if (serverMethod === "saveHariAssignment") runner.saveHariAssignment(data);
+    else if (serverMethod === "saveIncome") runner.saveIncome(data);
+    else if (serverMethod === "saveHariExpense") runner.saveExpense("hari", data);
+    else if (serverMethod === "saveZamExpense") runner.saveExpense("zamindar", data);
+  }
+
+  function saveAssignment() {
+    const data={
+      hari:val("haHari"),
+      land:val("haLand"),
+      acres:val("haAcres"),
+      crop:val("haCrop")
+    };
+    if(!data.hari||!data.land||!data.crop)
+      return showMessage("ہاری، زمین اور فصل کا نام درج کریں۔");
+
+    runSaveOnce("saveHariBtn", "Save Hari", "saveHariAssignment", data, () => {
+      ["haHari","haLand","haAcres","haCrop"].forEach(id=>$(id).value="");
+      loadInitial();
+      loadHistory();
+    });
+  }
+
+  function saveIncomeForm() {
+    const a=selectedAssignment("in");
+    if(!a) return showMessage("پہلے ہاری اور زمین منتخب کریں۔");
+
+    const data={
+      date:val("inDate"),
+      hari:val("inHari"),
+      land:a["Land Name"],
+      acres:a["Acres"],
+      crop:a["Crop Name"],
+      description:val("inDesc"),
+      amount:val("inAmount")
+    };
+    if(!data.date||!data.amount)
+      return showMessage("تاریخ اور آمدن رقم درج کریں۔");
+
+    runSaveOnce("saveIncomeBtn", "آمدن محفوظ کریں", "saveIncome", data, () => {
+      ["inDesc","inAmount"].forEach(id=>$(id).value="");
+      refreshAll();
+    });
+  }
+
+  // Cultivation rows: Total = Clock × Rate per Clock
+  function addCultivationRow(description="",clock="",ratePerClock="") {
+    const tbody=$("cultivationRows");
+    const tr=document.createElement("tr");
+    const index=tbody.children.length+1;
+    tr.innerHTML=`
+      <td class="rowNumber">${index}</td>
+      <td><input class="cultDesc" placeholder="کام / Item کی تفصیل"></td>
+      <td><input class="cultClock" type="number" min="0" step="any" placeholder="Clock"></td>
+      <td><input class="cultRate" type="number" min="0" step="any" placeholder="Rate per Clock"></td>
+      <td class="cultLineTotal">0</td>
+      <td><button type="button" class="danger rowbtn">X</button></td>`;
+    tr.querySelector(".cultDesc").value=description;
+    tr.querySelector(".cultClock").value=clock;
+    tr.querySelector(".cultRate").value=ratePerClock;
+    [".cultClock",".cultRate"].forEach(sel=>tr.querySelector(sel).addEventListener("input",calculateHariExpense));
+    tr.querySelectorAll("input").forEach(input=>input.addEventListener("keydown",event=>{
+      if(event.key==="Enter"){
+        event.preventDefault();
+        addCultivationRow();
+        const inputs=tbody.lastElementChild.querySelectorAll("input");
+        inputs[0].focus();
+      }
+    }));
+    tr.querySelector(".danger").addEventListener("click",()=>{
+      if(tbody.children.length>1) tr.remove();
+      renumberRows();
+      calculateHariExpense();
+    });
+    tbody.appendChild(tr);
+    renumberRows();
+    calculateHariExpense();
+  }
+
+  function renumberRows() {
+    [...$("cultivationRows").children].forEach((row,i)=>{
+      row.querySelector(".rowNumber").textContent=i+1;
+    });
+  }
+
+  function getCultivationItems() {
+    return [...$("cultivationRows").querySelectorAll("tr")].map(row=>{
+      const description=row.querySelector(".cultDesc").value.trim();
+      const clock=Number(row.querySelector(".cultClock").value)||0;
+      const ratePerClock=Number(row.querySelector(".cultRate").value)||0;
+      return {description,clock,ratePerClock,amount:clock*ratePerClock};
+    }).filter(item=>item.description||item.clock||item.ratePerClock);
+  }
+
+  function calculateHariExpense() {
+    const rows=[...$("cultivationRows").querySelectorAll("tr")];
+    let grand=0;
+    rows.forEach(row=>{
+      const clock=Number(row.querySelector(".cultClock").value)||0;
+      const rate=Number(row.querySelector(".cultRate").value)||0;
+      const lineTotal=clock*rate;
+      row.querySelector(".cultLineTotal").textContent=money(lineTotal);
+      grand+=lineTotal;
+    });
+    const discount=num("cultDiscount");
+    const net=Math.max(0,grand-discount);
+    const total=net+num("seed")+num("medicine")+num("picking")+num("cash");
+    $("cultGrand").textContent=money(grand);
+    $("cultNet").textContent=money(net);
+    $("hariExpenseTotal").textContent=money(total);
+  }
+
+  function saveHariExpense() {
+    const a=selectedAssignment("he");
+    if(!a) return showMessage("پہلے ہاری اور زمین منتخب کریں۔");
+
+    const items=getCultivationItems();
+    const grand=items.reduce((s,x)=>s+x.amount,0);
+
+    const data={
+      date:val("heDate"),
+      hari:val("heHari"),
+      land:a["Land Name"],
+      acres:a["Acres"],
+      crop:a["Crop Name"],
+      cultivationItems:items,
+      cultivationDiscount:val("cultDiscount"),
+      seed:val("seed"),
+      medicine:val("medicine"),
+      picking:val("picking"),
+      cash:val("cash")
+    };
+
+    if(!data.date) return showMessage("تاریخ درج کریں۔");
+    if(num("cultDiscount")>grand)
+      return showMessage("Discount، Cultivation Grand Total سے زیادہ نہیں ہو سکتا۔");
+
+    runSaveOnce("saveHariExpenseBtn", "ہاری خرچ محفوظ کریں", "saveHariExpense", data, () => {
+      $("cultivationRows").innerHTML="";
+      addCultivationRow();
+      ["cultDiscount","seed","medicine","picking","cash"].forEach(id=>$(id).value=0);
+      calculateHariExpense();
+      refreshAll();
+    });
+  }
+
+  const fertilizerTypes = ["DAP", "URIA", "GAWARA", "ARG ANO", "POTASH"];
+
+  function addFertilizerRow(name="", quantity="", rate="", kiraya="") {
+    const tr=document.createElement("tr");
+    const options='<option value="">کھاد منتخب کریں</option>'+fertilizerTypes.map(x=>`<option value="${x}">${x}</option>`).join("");
+    tr.innerHTML=`<td><select class="fertName">${options}</select></td>
+      <td><input class="fertQty" type="number" min="0" step="any" placeholder="Quantity"></td>
+      <td><input class="fertRate" type="number" min="0" step="any" placeholder="Rate"></td>
+      <td class="fertAmount">0</td>
+      <td><input class="fertKiraya" type="number" min="0" step="any" placeholder="Kiraya"></td>
+      <td class="fertTotal">0</td>
+      <td><button type="button" class="danger rowbtn">X</button></td>`;
+    tr.querySelector('.fertName').value=name;
+    tr.querySelector('.fertQty').value=quantity;
+    tr.querySelector('.fertRate').value=rate;
+    tr.querySelector('.fertKiraya').value=kiraya;
+    tr.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',calculateZam));
+    tr.querySelector('.danger').addEventListener('click',()=>{tr.remove();if(!$('fertilizerRows').children.length)addFertilizerRow();calculateZam();});
+    $('fertilizerRows').appendChild(tr); calculateZam();
+  }
+
+  function getFertilizerItems(){
+    return [...$('fertilizerRows').querySelectorAll('tr')].map(row=>{
+      const name=row.querySelector('.fertName').value;
+      const quantity=Number(row.querySelector('.fertQty').value)||0;
+      const rate=Number(row.querySelector('.fertRate').value)||0;
+      const amount=quantity*rate;
+      const kiraya=Number(row.querySelector('.fertKiraya').value)||0;
+      return {name,quantity,rate,amount,kiraya,total:(amount+kiraya)*1.2};
+    }).filter(x=>x.name||x.quantity||x.rate||x.kiraya);
+  }
+
+  function calculateZam() {
+    let fertilizerTotal=0;
+    [...$('fertilizerRows').querySelectorAll('tr')].forEach(row=>{
+      const qty=Number(row.querySelector('.fertQty').value)||0;
+      const rate=Number(row.querySelector('.fertRate').value)||0;
+      const kiraya=Number(row.querySelector('.fertKiraya').value)||0;
+      const amount=qty*rate, total=(amount+kiraya)*1.2;
+      row.querySelector('.fertAmount').textContent=money(amount);
+      row.querySelector('.fertTotal').textContent=money(total);
+      fertilizerTotal+=total;
+    });
+    $('fertilizerGrand').textContent=money(fertilizerTotal);
+    $('zamTotal').textContent=money(fertilizerTotal+num('spray')+num('harvest'));
+  }
+
+  function saveZamExpense() {
+    const a=selectedAssignment("ze");
+    if(!a) return showMessage("پہلے ہاری اور زمین منتخب کریں۔");
+
+    const data={
+      date:val("zeDate"),
+      hari:val("zeHari"),
+      land:a["Land Name"],
+      acres:a["Acres"],
+      crop:a["Crop Name"],
+      fertilizerItems:getFertilizerItems(),
+      spray:val("spray"),
+      harvest:val("harvest")
+    };
+
+    if(!data.date) return showMessage("تاریخ درج کریں۔");
+
+    runSaveOnce("saveZamExpenseBtn", "خرچ محفوظ کریں", "saveZamExpense", data, () => {
+      $("fertilizerRows").innerHTML="";
+      addFertilizerRow();
+      ["spray","harvest"].forEach(id=>$(id).value=0);
+      calculateZam();
+      refreshAll();
+    });
+  }
+
+  function loadSummary() {
+    google.script.run.withSuccessHandler(s=>{
+      $("dIncome").textContent=money(s.income);
+      $("dZExpense").textContent=money(s.zamindarExpense);
+      $("dProfit").textContent=money(s.profit);
+      $("dZProfit").textContent=money(s.zamindarProfit);
+      $("dHariShare").textContent=money(s.hariShare);
+      $("dHariExpense").textContent=money(s.hariExpense);
+      $("dNetHari").textContent=money(s.netHariProfit);
+    }).withFailureHandler(err=>showMessage(err.message)).getSummary();
+  }
+
+  function cell(value) {
+    const td=document.createElement("td");
+    td.textContent=value===null||value===undefined?"":value;
+    return td;
+  }
+
+  function addTableRow(tbody,values) {
+    const tr=document.createElement("tr");
+    values.forEach(v=>tr.appendChild(cell(v)));
+    tbody.appendChild(tr);
+  }
+
+
+  function addActionButtons(tbody, sheetName, id, record) {
+    const td = document.createElement("td");
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.className = "rowbtn secondary";
+    edit.onclick = () => editRecord(sheetName, id, record);
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "Delete";
+    del.className = "rowbtn danger";
+    del.onclick = () => deleteRecord(sheetName, id);
+
+    td.append(edit, del);
+    tbody.lastElementChild.appendChild(td);
+  }
+
+  function dateValueForEdit(value) {
+    if (!value) return "";
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return String(value).slice(0,10);
+    return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  }
+
+  function askEdit(label, oldValue) {
+    const value = prompt(label, oldValue === null || oldValue === undefined ? "" : String(oldValue));
+    return value === null ? null : value.trim();
+  }
+
+  function editRecord(sheetName, id, r) {
+    const u = {};
+    const askText = (key, label, oldValue) => {
+      const value = askEdit(label, oldValue);
+      if (value === null) return false;
+      u[key] = value;
+      return true;
+    };
+    const askNumber = (key, label, oldValue) => {
+      const value = askEdit(label, oldValue);
+      if (value === null) return false;
+      const n = Number(value);
+      if (!Number.isFinite(n) || n < 0) {
+        showMessage("براہ کرم درست اور صفر سے بڑی یا برابر رقم درج کریں۔");
+        return false;
+      }
+      u[key] = n;
+      return true;
+    };
+
+    if (sheetName === "HariAssignments") {
+      if (!askText("Hari Name","ہاری کا نام",r["Hari Name"]) ||
+          !askText("Land Name","زمین کا نام",r["Land Name"]) ||
+          !askNumber("Acres","ایکڑ",r["Acres"]) ||
+          !askText("Crop Name","فصل",r["Crop Name"])) return;
+    } else if (sheetName === "Income") {
+      if (!askText("Date","تاریخ (YYYY-MM-DD)",dateValueForEdit(r["Date"])) ||
+          !askText("Hari Name","ہاری کا نام",r["Hari Name"]) ||
+          !askText("Land Name","زمین کا نام",r["Land Name"]) ||
+          !askNumber("Acres","ایکڑ",r["Acres"]) ||
+          !askText("Crop Name","فصل",r["Crop Name"]) ||
+          !askText("Description","آمدن کی تفصیل",r["Description"]) ||
+          !askNumber("Amount","آمدن رقم",r["Amount"])) return;
+    } else if (sheetName === "HariExpenses") {
+      if (!askText("Date","تاریخ (YYYY-MM-DD)",dateValueForEdit(r["Date"])) ||
+          !askText("Hari Name","ہاری کا نام",r["Hari Name"]) ||
+          !askText("Land Name","زمین کا نام",r["Land Name"]) ||
+          !askNumber("Acres","ایکڑ",r["Acres"]) ||
+          !askText("Crop Name","فصل",r["Crop Name"])) return;
+
+      let items = [];
+      try {
+        items = r["Cultivation Items"] ? JSON.parse(r["Cultivation Items"]) : [];
+        if (!Array.isArray(items)) items = [];
+      } catch (e) { items = []; }
+
+      const itemsText = prompt(
+        "Cultivation Items کو JSON میں تبدیل کریں۔ نئی مثال: [{\"description\":\"ہل چلانا\",\"clock\":2,\"ratePerClock\":500}]",
+        JSON.stringify(items)
+      );
+      if (itemsText === null) return;
+      try {
+        items = JSON.parse(itemsText || "[]");
+        if (!Array.isArray(items)) throw new Error();
+        items = items.map(x => {
+          const clock = Number(x.clock) || 0;
+          const ratePerClock = Number(x.ratePerClock) || 0;
+          const legacyAmount = Number(x.amount) || 0;
+          return {
+            description: String(x.description || ""),
+            clock,
+            ratePerClock,
+            amount: (x.clock !== undefined || x.ratePerClock !== undefined) ? clock * ratePerClock : legacyAmount
+          };
+        });
+        if (items.some(x => x.amount < 0 || x.clock < 0 || x.ratePerClock < 0)) throw new Error();
+      } catch (e) {
+        showMessage("Cultivation Items کا JSON درست نہیں۔");
+        return;
+      }
+
+      const grand = items.reduce((s,x) => s + x.amount, 0);
+      if (!askNumber("Cultivation Discount","Cultivation Discount",r["Cultivation Discount"])) return;
+      const discount = u["Cultivation Discount"];
+      if (discount > grand) {
+        showMessage("Discount، Cultivation Grand Total سے زیادہ نہیں ہو سکتا۔");
+        return;
+      }
+      for (const [key,label] of [["Seed","Seed / بیج"],["Medicine","Medicine / دوائی"],["Picking","Picking / چونڈائی"],["Cash","Cash / نقد"]]) {
+        if (!askNumber(key,label,r[key])) return;
+      }
+
+      u["Cultivation Items"] = JSON.stringify(items);
+      u["Cultivation Details"] = items.map(x => x.description ? `${x.description}: ${x.clock || 0} Clock × ${x.ratePerClock || 0} = ${x.amount}` : "").filter(Boolean).join("، ");
+      u["Cultivation Grand Total"] = grand;
+      u["Cultivation Net Total"] = grand - discount;
+      u["Total"] = u["Cultivation Net Total"] + u.Seed + u.Medicine + u.Picking + u.Cash;
+    } else if (sheetName === "HariZamindarExpenses") {
+      if (!askText("Date","تاریخ (YYYY-MM-DD)",dateValueForEdit(r["Date"])) ||
+          !askText("Hari Name","ہاری کا نام",r["Hari Name"]) ||
+          !askText("Land Name","زمین کا نام",r["Land Name"]) ||
+          !askNumber("Acres","ایکڑ",r["Acres"]) ||
+          !askText("Crop Name","فصل",r["Crop Name"])) return;
+      let fertilizerItems=[];
+      try { fertilizerItems=r["Fertilizer Items"] ? JSON.parse(r["Fertilizer Items"]) : []; if(!Array.isArray(fertilizerItems)) fertilizerItems=[]; } catch(e) { fertilizerItems=[]; }
+      const fertilizerText=prompt("کھاد کی تفصیل JSON میں درج کریں۔ مثال: [{\"name\":\"DAP\",\"quantity\":2,\"rate\":5000,\"kiraya\":1000}]",JSON.stringify(fertilizerItems));
+      if(fertilizerText===null)return;
+      try { fertilizerItems=JSON.parse(fertilizerText||"[]"); if(!Array.isArray(fertilizerItems))throw new Error(); fertilizerItems=fertilizerItems.map(x=>{const quantity=Number(x.quantity)||0,rate=Number(x.rate)||0,amount=quantity*rate,kiraya=Number(x.kiraya)||0;return {name:String(x.name||""),quantity,rate,amount,kiraya,total:(amount+kiraya)*1.2};}); } catch(e){showMessage("Fertilizer Items کا JSON درست نہیں۔");return;}
+      if (!askNumber("Spray","اسپرے",r["Spray"]) || !askNumber("Harvest","کٹائی",r["Harvest"])) return;
+      u["Fertilizer Items"]=JSON.stringify(fertilizerItems);
+      u["Fertilizers"]=fertilizerItems.reduce((s,x)=>s+x.total,0);
+      u["Total"] = u.Fertilizers + u.Spray + u.Harvest;
+    }
+
+    google.script.run
+      .withSuccessHandler(msg => { showMessage(msg); refreshAll(); loadInitial(); })
+      .withFailureHandler(err => showMessage(err.message || String(err)))
+      .updateRecord(sheetName, id, u);
+  }
+
+  function deleteRecord(sheetName, id) {
+    if (!confirm("کیا آپ واقعی یہ ریکارڈ حذف کرنا چاہتے ہیں؟ یہ عمل واپس نہیں ہوگا۔")) return;
+    google.script.run
+      .withSuccessHandler(msg => { showMessage(msg); refreshAll(); loadInitial(); })
+      .withFailureHandler(err => showMessage(err.message || String(err)))
+      .deleteRecord(sheetName, id);
+  }
+
+  function loadHistory() {
+    google.script.run.withSuccessHandler(data=>{
+      ["assignRecords","incomeRecords","hariRecords","zamRecords"].forEach(id => $(id).innerHTML="");
+
+      (data.assignments||[]).forEach(r=>{
+        const tb=$("assignRecords");
+        addTableRow(tb,[r["Hari Name"],r["Land Name"],r["Acres"],r["Crop Name"]]);
+        addActionButtons(tb,"HariAssignments",r["Assignment ID"],r);
+      });
+
+      (data.income||[]).forEach(r=>{
+        const tb=$("incomeRecords");
+        addTableRow(tb,[dateValueForEdit(r["Date"]),r["Hari Name"],r["Land Name"],r["Acres"],
+          r["Crop Name"],r["Description"],money(r["Amount"])]);
+        addActionButtons(tb,"Income",r["Income ID"],r);
+      });
+
+      (data.hariExpenses||[]).forEach(r=>{
+        const tb=$("hariRecords");
+        addTableRow(tb,[dateValueForEdit(r["Date"]),r["Hari Name"],r["Land Name"],r["Acres"],r["Crop Name"],
+          r["Cultivation Details"],money(r["Cultivation Grand Total"]),
+          money(r["Cultivation Discount"]),money(r["Cultivation Net Total"]),
+          money(r["Seed"]),money(r["Medicine"]),money(r["Picking"]),
+          money(r["Cash"]),money(r["Total"])]);
+        addActionButtons(tb,"HariExpenses",r["Expense ID"],r);
+      });
+
+      (data.zamindarExpenses||[]).forEach(r=>{
+        const tb=$("zamRecords");
+        addTableRow(tb,[dateValueForEdit(r["Date"]),r["Hari Name"],r["Land Name"],r["Acres"],r["Crop Name"],
+          money(r["Fertilizers"]),money(r["Spray"]),money(r["Harvest"]),money(r["Total"])]);
+        addActionButtons(tb,"HariZamindarExpenses",r["Expense ID"],r);
+      });
+    }).withFailureHandler(err=>showMessage(err.message)).getHistory();
+  }
+
+  // ہاری منتخب کرنے پر اسی ہاری کی فصلوں کا dropdown تیار کریں
+  function loadHariCropSelectors() {
+    google.script.run.withSuccessHandler(data=>{
+      allAssignments = data.assignments || allAssignments;
+      const haris = data.haris || [];
+      const sel = $("reportHari");
+      const old = sel.value;
+      sel.innerHTML = '<option value="">ہاری منتخب کریں</option>';
+      haris.forEach(h=>{
+        const name=h["Hari Name"];
+        if(name){const op=document.createElement("option");op.value=name;op.textContent=name;sel.appendChild(op);}
+      });
+      sel.value=old;
+      if(old) loadReportCrops();
+      else { $("reportCrop").innerHTML='<option value="">پہلے ہاری منتخب کریں</option>'; $("reportCrop").disabled=true; }
+    }).withFailureHandler(err=>showMessage(err.message||String(err))).getInitialData();
+  }
+
+  function loadReportCrops() {
+    const hari=val("reportHari"), cropSel=$("reportCrop");
+    cropSel.innerHTML='<option value="">فصل منتخب کریں</option>';
+    const crops=[...new Set(allAssignments.filter(a=>String(a["Hari Name"]).trim()===hari).map(a=>String(a["Crop Name"]||"").trim()).filter(Boolean))].sort();
+    crops.forEach(c=>{const op=document.createElement("option");op.value=c;op.textContent=c;cropSel.appendChild(op);});
+    cropSel.disabled=!hari;
+    $("hariCropReportBody").innerHTML=hari?'اب اس ہاری کی فصل منتخب کریں۔':'پہلے ہاری منتخب کریں۔';
+  }
+
+  function reportTable(title, headers, rows) {
+    let html='<div class="report-block"><h3>'+escapeHtml(title)+'</h3>';
+    if(!rows.length) return html+'<p>اس فصل کا کوئی ریکارڈ موجود نہیں۔</p></div>';
+    html+='<div class="tablewrap"><table class="report-table"><thead><tr>'+headers.map(h=>'<th>'+escapeHtml(h)+'</th>').join('')+'</tr></thead><tbody>';
+    rows.forEach(row=>{html+='<tr>'+row.map(v=>'<td>'+escapeHtml(v==null?'':String(v))+'</td>').join('')+'</tr>';});
+    return html+'</tbody></table></div></div>';
+  }
+  function escapeHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  function amount(n){return money(n);}
+
+  function loadHariCropDetail() {
+    const hari=val("reportHari"), crop=val("reportCrop");
+    if(!hari||!crop){$("hariCropReportBody").textContent='ہاری اور فصل دونوں منتخب کریں۔';return;}
+    $("hariCropReportBody").textContent='تفصیل لوڈ ہو رہی ہے...';
+    google.script.run.withSuccessHandler(d=>{
+      const a=d.assignments||[], inc=d.income||[], he=d.hariExpenses||[], ze=d.zamindarExpenses||[], t=d.totals||{};
+      let html='<div style="text-align:center"><h2>'+escapeHtml(hari)+' — '+escapeHtml(crop)+'</h2><p>مکمل فصل وار حساب | صرف دیکھنے کے لیے</p></div>';
+      html+='<div class="report-block"><h3>زمین اور رقبہ</h3><div class="tablewrap"><table class="report-table"><thead><tr><th>زمین</th><th>ایکڑ</th><th>فصل</th></tr></thead><tbody>';
+      a.forEach(x=>html+='<tr><td>'+escapeHtml(x['Land Name'])+'</td><td>'+escapeHtml(x.Acres)+'</td><td>'+escapeHtml(x['Crop Name'])+'</td></tr>');
+      html+='</tbody></table></div></div>';
+      html+='<div class="report-block"><h3>آمدنی کی مکمل تفصیل</h3>';
+      if(inc.length){html+='<div class="tablewrap"><table class="report-table"><thead><tr><th>تاریخ</th><th>زمین</th><th>ایکڑ</th><th>تفصیل</th><th>رقم</th></tr></thead><tbody>';inc.forEach(x=>html+='<tr><td>'+escapeHtml(x.Date)+'</td><td>'+escapeHtml(x['Land Name'])+'</td><td>'+escapeHtml(x.Acres)+'</td><td>'+escapeHtml(x.Description)+'</td><td>'+amount(x.Amount)+'</td></tr>');html+='</tbody></table></div>';}else html+='<p>آمدنی کا ریکارڈ موجود نہیں۔</p>';
+      html+='<b>کل آمدنی: '+amount(t.income)+'</b></div>';
+      html+='<div class="report-block"><h3>ہاری خرچ کی مکمل تفصیل</h3>';
+      if(he.length){html+='<div class="tablewrap"><table class="report-table"><thead><tr><th>تاریخ</th><th>زمین</th><th>کلٹیویشن تفصیل</th><th>Grand Total</th><th>Discount</th><th>Net Total</th><th>بیج</th><th>دوائی</th><th>چونڈائی</th><th>نقد</th><th>کل خرچ</th></tr></thead><tbody>';
+        he.forEach(x=>{let items=[];try{items=JSON.parse(x['Cultivation Items']||'[]')}catch(e){};let detail=items.length?items.map(z=>(z.description||'')+' ('+(Number(z.clock)||0)+' Clock × '+amount(z.ratePerClock||0)+' = '+amount(z.amount!==undefined?z.amount:(Number(z.clock)||0)*(Number(z.ratePerClock)||0))+')').join('، '):(x['Cultivation Details']||'');html+='<tr><td>'+escapeHtml(x.Date)+'</td><td>'+escapeHtml(x['Land Name'])+'</td><td>'+escapeHtml(detail)+'</td><td>'+amount(x['Cultivation Grand Total'])+'</td><td>'+amount(x['Cultivation Discount'])+'</td><td>'+amount(x['Cultivation Net Total'])+'</td><td>'+amount(x.Seed)+'</td><td>'+amount(x.Medicine)+'</td><td>'+amount(x.Picking)+'</td><td>'+amount(x.Cash)+'</td><td>'+amount(x.Total)+'</td></tr>';});
+        html+='</tbody></table></div>';}else html+='<p>ہاری خرچ کا ریکارڈ موجود نہیں۔</p>';
+      html+='<b>کل ہاری خرچ: '+amount(t.hariExpense)+'</b></div>';
+      html+='<div class="report-block"><h3>ہاری زمیندار خرچ کی مکمل تفصیل</h3>';
+      if(ze.length){html+='<div class="tablewrap"><table class="report-table"><thead><tr><th>تاریخ</th><th>زمین</th><th>کھاد</th><th>اسپرے</th><th>کٹائی</th><th>کل</th></tr></thead><tbody>';ze.forEach(x=>html+='<tr><td>'+escapeHtml(x.Date)+'</td><td>'+escapeHtml(x['Land Name'])+'</td><td>'+amount(x.Fertilizers)+'</td><td>'+amount(x.Spray)+'</td><td>'+amount(x.Harvest)+'</td><td>'+amount(x.Total)+'</td></tr>');html+='</tbody></table></div>';}else html+='<p>زمیندار خرچ کا ریکارڈ موجود نہیں۔</p>';
+      html+='<b>کل زمیندار خرچ: '+amount(t.zamindarExpense)+'</b></div>';
+      html+='<div class="report-block"><h3>منافع اور تقسیم کا مکمل حساب</h3><div class="report-grid">';
+      const metrics=[['کل آمدنی',t.income],['کل ہاری خرچ',t.hariExpense],['کل زمیندار خرچ',t.zamindarExpense],['کل خرچ',t.totalExpense],['منافع (آمدنی − زمیندار خرچ)',t.profit],['زمیندار کا حصہ',t.zamindarShare],['ہاری کا حصہ',t.hariShare],['ہاری کا خالص منافع',t.netHariProfit]];
+      metrics.forEach(m=>html+='<div class="report-metric">'+escapeHtml(m[0])+'<b>'+amount(m[1])+'</b></div>');
+      html+='</div><p>حساب: منافع = کل آمدنی − زمیندار خرچ۔ منافع دونوں میں برابر تقسیم ہوتا ہے۔ ہاری کا خالص منافع = ہاری کا حصہ − ہاری خرچ۔</p></div>';
+      $("hariCropReportBody").innerHTML=html;
+    }).withFailureHandler(err=>{showMessage(err.message||String(err));$("hariCropReportBody").textContent='رپورٹ لوڈ نہیں ہو سکی۔';}).getHariCropDetail(hari,crop);
+  }
+
+  function printHariCropDetail(){
+    if(!val('reportHari')||!val('reportCrop')||!$("hariCropReportBody").querySelector('.report-block')){showMessage('پہلے ہاری اور فصل منتخب کر کے رپورٹ لوڈ کریں۔');return;}
+    window.print();
+  }
+
+  function refreshAll() {
+    loadSummary();
+    loadHistory();
+    loadHariCropSelectors();
+  }
+
+  function setTodayDates() {
+    const today=new Date();
+    const local=new Date(today.getTime()-today.getTimezoneOffset()*60000)
+      .toISOString().slice(0,10);
+    ["inDate","heDate","zeDate"].forEach(id=>$(id).value=local);
+  }
+
+  window.onload=()=>{
+    setTodayDates();
+    addCultivationRow();
+    addFertilizerRow();
+    loadInitial();
+    refreshAll();
+  };
+</script>
+</body>
+</html>
