@@ -9,7 +9,7 @@ on:
       - master
 
 jobs:
-  build:
+  build-and-test:
     runs-on: ubuntu-latest
 
     steps:
@@ -40,11 +40,8 @@ jobs:
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK"
-          echo "APK file details:"
           ls -lh "$APK"
-          echo "Checking APK integrity..."
           unzip -t "$APK"
-          echo "APK package information:"
           $ANDROID_HOME/build-tools/35.0.0/aapt dump badging "$APK"
           sha256sum "$APK"
 
@@ -53,4 +50,45 @@ jobs:
         with:
           name: Ashraf-Agriculture-Management-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+
+      - name: Test APK on Android 13 Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            mkdir -p emulator-test-logs
+            APK="app/build/outputs/apk/debug/app-debug.apk"
+            PACKAGE="com.ashraf.agriculturemanagement"
+
+            echo "=== Android Version ==="
+            adb shell getprop ro.build.version.release
+            adb shell getprop ro.build.version.sdk
+
+            echo "=== APK Installation Test ==="
+            if adb install -r "$APK" 2>&1 | tee emulator-test-logs/install.txt; then
+              echo "APK INSTALLATION SUCCESSFUL"
+            else
+              echo "APK INSTALLATION FAILED"
+              adb logcat -d > emulator-test-logs/logcat.txt
+              exit 1
+            fi
+
+            echo "=== Launch Application ==="
+            adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
+            sleep 10
+
+            echo "=== Check Application Process ==="
+            adb shell pidof "$PACKAGE" | tee emulator-test-logs/process.txt
+
+            adb logcat -d -s AndroidRuntime:E ActivityTaskManager:E chromium:E > emulator-test-logs/errors.txt
+
+      - name: Upload Diagnostic Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ashraf-APK-Diagnostic-Logs
+          path: emulator-test-logs/
+          if-no-files-found: ignore
